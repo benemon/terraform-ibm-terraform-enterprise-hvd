@@ -1,0 +1,18 @@
+# Values are written by terraform-ibm-prereqs to tfe.auto.tfvars.
+region = "<region>"
+friendly_name_prefix = "<prefix>"
+resource_group_id = "<resource-group-id>"
+vpc_id = "<vpc-id>"
+tfe_subnet_ids = ["<node-subnet-id>"]
+lb_subnet_ids = ["<load-balancer-subnet-id>"]
+sm_tfe_license_crn = "<license-secret-crn>"
+sm_tfe_encryption_password_crn = "<encryption-password-secret-crn>"
+sm_tfe_database_admin_password_crn = "<database-admin-password-secret-crn>"
+sm_tfe_database_user_password_crn = "<database-user-password-secret-crn>"
+sm_tfe_redis_password_crn = "<redis-password-secret-crn>"
+sm_tfe_tls_crn = "<tls-secret-crn>"
+sm_tfe_secret_group_id = "<tfe-secret-group-id>"
+cloud_logs_instance_crn = "<cloud-logs-crn>"
+cos_instance_crn = "<cos-instance-crn>"
+key_protect_instance_guid = "<key-protect-instance-guid>"
+tfe_fqdn = "tfe.example.com"

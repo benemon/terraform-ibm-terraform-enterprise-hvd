@@ -1,0 +1,24 @@
+# Copyright IBM Corp. 2026
+# SPDX-License-Identifier: MPL-2.0
+
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - task --list-all
+  test:
+    cmds:
+      - task: test-terraform
+      - task: test-startup-script
+  test-startup-script:
+    cmds:
+      - sed -E 's/\$\$\{/@@{/g; s/%\{[^}]*\}//g; s/\$\{[^}]*\}/X/g; s/@@\{/${/g' templates/tfe_custom_data.sh.tpl | bash -n
+  terraform-docs:
+    cmds:
+      - terraform-docs .
+  test-terraform:
+    cmds:
+      - terraform init -backend=false -input=false -no-color
+      - terraform validate -no-color
+      - terraform test -no-color
