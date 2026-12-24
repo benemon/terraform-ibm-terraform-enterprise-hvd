@@ -51,10 +51,15 @@ resource "ibm_is_security_group_rule" "lb_ingress_443_sg" {
   }
 }
 
-resource "ibm_is_security_group_rule" "lb_egress_all" {
+resource "ibm_is_security_group_rule" "lb_egress_tfe" {
   group     = local.lb_security_group_id
   direction = "outbound"
-  remote    = "0.0.0.0/0"
+  remote    = local.tfe_security_group_id
+
+  tcp {
+    port_min = 443
+    port_max = 443
+  }
 }
 
 #------------------------------------------------------------------------------
@@ -134,6 +139,19 @@ resource "ibm_is_security_group_rule" "tfe_ingress_admin_console_lb" {
   group     = local.tfe_security_group_id
   direction = "inbound"
   remote    = local.lb_security_group_id
+
+  tcp {
+    port_min = var.tfe_admin_https_port
+    port_max = var.tfe_admin_https_port
+  }
+}
+
+resource "ibm_is_security_group_rule" "lb_egress_admin_console" {
+  count = var.tfe_admin_console_disabled ? 0 : 1
+
+  group     = local.lb_security_group_id
+  direction = "outbound"
+  remote    = local.tfe_security_group_id
 
   tcp {
     port_min = var.tfe_admin_https_port

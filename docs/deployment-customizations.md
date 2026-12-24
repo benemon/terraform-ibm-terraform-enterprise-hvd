@@ -13,3 +13,11 @@ The module uses supplied security group IDs when present. Otherwise it creates t
 ## Logs
 
 Every instance sends its startup log, `/var/log/tfe-cloud-init.log`, and the TFE container's log to the IBM Cloud Logs instance. The container's log is the file its runtime writes: Docker's `json-file` log, or Podman's `k8s-file` log. The agent is installed before anything that reads a secret, so a failed start is visible without logging in to the instance.
+
+## Destroying
+
+`terraform destroy` refuses a bucket that holds objects, and TFE writes state there from its first run. Set `cos_bucket_force_delete` to `true` and apply before destroying a deployment whose data is no longer wanted.
+
+## Replacing the instances' API key
+
+Each instance is given its API key when it is created and keeps it. After replacing the key (`ibm_iam_service_api_key.node`), replace each instance in turn.

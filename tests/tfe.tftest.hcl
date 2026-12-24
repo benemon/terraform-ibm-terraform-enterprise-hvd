@@ -179,7 +179,7 @@ run "object_storage_is_bucket_scoped" {
   command = apply
   variables { vm_image_id = "mock-image-id" }
   assert {
-    condition     = ibm_cos_bucket.tfe.kms_key_crn == ibm_kms_key.tfe_cos.crn && ibm_iam_service_policy.cos_writer.resources[0].resource_type == "bucket" && contains(ibm_iam_service_policy.cos_writer.roles, "Writer")
+    condition     = ibm_cos_bucket.tfe.kms_key_crn == ibm_kms_key.tfe_cos.crn && ibm_iam_service_policy.cos_writer.resources[0].resource_type == "bucket" && ibm_iam_service_policy.cos_writer.resources[0].resource == ibm_cos_bucket.tfe.bucket_name && ibm_iam_service_policy.cos_writer.resources[0].resource_instance_id == "33333333-2222-3333-4444-555555555555" && ibm_iam_service_policy.cos_writer.roles == tolist(["Writer"]) && ibm_resource_key.cos_writer.role == "NONE"
     error_message = "TFE's HMAC identity has Writer access scoped to the encrypted bucket."
   }
   assert {
@@ -408,4 +408,49 @@ run "admin_console_needs_ranges" {
     tfe_admin_console_disabled = false
   }
   expect_failures = [var.cidr_allow_ingress_tfe_admin_console]
+}
+
+run "load_balancer_reaches_the_tfe_instances_only" {
+  command = apply
+  variables { vm_image_id = "mock-image-id" }
+  assert {
+    condition     = ibm_is_security_group_rule.lb_egress_tfe.direction == "outbound" && ibm_is_security_group_rule.lb_egress_tfe.remote == local.tfe_security_group_id && ibm_is_security_group_rule.lb_egress_tfe.tcp[0].port_min == 443 && ibm_is_security_group_rule.lb_egress_tfe.tcp[0].port_max == 443 && length(ibm_is_security_group_rule.lb_egress_admin_console) == 0
+    error_message = "The load balancer's only outbound rule is 443 to the TFE instances."
+  }
+}
+
+run "external_mode_needs_no_redis_secret" {
+  command = apply
+  variables {
+    vm_image_id               = "mock-image-id"
+    tfe_operational_mode      = "external"
+    sm_tfe_redis_password_crn = null
+  }
+  assert {
+    condition     = length(ibm_database.redis) == 0 && length(data.ibm_sm_arbitrary_secret.redis_password) == 0
+    error_message = "External mode reads no Redis secret."
+  }
+}
+
+run "active_active_needs_the_redis_secret" {
+  command = plan
+  variables {
+    vm_image_id               = "mock-image-id"
+    sm_tfe_redis_password_crn = null
+  }
+  expect_failures = [var.sm_tfe_redis_password_crn]
+}
+
+run "user_data_holds_one_credential_whatever_the_inputs" {
+  command = apply
+  variables {
+    vm_image_id                          = "mock-image-id"
+    tfe_iact_subnets                     = "10.0.0.0/8"
+    tfe_admin_console_disabled           = false
+    cidr_allow_ingress_tfe_admin_console = ["10.0.0.0/8"]
+  }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : length(regexall("mock-node-api-key", script)) == 1 && strcontains(script, "    - name: \"TFE_IACT_TOKEN\"\n      value: \n")])
+    error_message = "No input puts a second credential in user data: the admin creation token is left for TFE to generate."
+  }
 }

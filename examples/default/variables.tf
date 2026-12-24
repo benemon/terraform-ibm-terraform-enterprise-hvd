@@ -85,10 +85,16 @@ variable "sm_tfe_database_user_password_crn" {
 
 variable "sm_tfe_redis_password_crn" {
   type        = string
-  description = "CRN of the Secrets Manager secret holding the Redis admin password."
+  description = "CRN of the Secrets Manager secret holding the Redis admin password. Required when `tfe_operational_mode` is `active-active`."
+  default     = null
 
   validation {
-    condition     = can(regex("^crn:v1:[a-z0-9-]+:[a-z0-9-]+:secrets-manager:[a-z0-9-]+:a/[0-9a-f]+:[0-9a-f-]+:secret:[0-9a-f-]+$", var.sm_tfe_redis_password_crn)) && try(split(":", var.sm_tfe_redis_password_crn)[7], null) == try(split(":", var.sm_tfe_license_crn)[7], null)
+    condition     = var.tfe_operational_mode == "active-active" ? var.sm_tfe_redis_password_crn != null : true
+    error_message = "Value must be set when `tfe_operational_mode` is `active-active`."
+  }
+
+  validation {
+    condition     = var.sm_tfe_redis_password_crn == null ? true : can(regex("^crn:v1:[a-z0-9-]+:[a-z0-9-]+:secrets-manager:[a-z0-9-]+:a/[0-9a-f]+:[0-9a-f-]+:secret:[0-9a-f-]+$", var.sm_tfe_redis_password_crn)) && try(split(":", var.sm_tfe_redis_password_crn)[7], null) == try(split(":", var.sm_tfe_license_crn)[7], "")
     error_message = "Value must be a secret CRN in the TFE Secrets Manager instance."
   }
 }
@@ -227,12 +233,6 @@ variable "tfe_hairpin_addressing" {
 variable "tfe_run_pipeline_docker_network" {
   type        = string
   description = "Docker network where the containers that execute Terraform runs will be created. The network must already exist, it will not be created automatically. Leave as `null` to use the default network created by TFE."
-  default     = null
-}
-
-variable "tfe_iact_token" {
-  type        = string
-  description = "A pre-populated TFE initial admin creation token (IACT). Leave as `null` for the system to generate a random one."
   default     = null
 }
 

@@ -30,7 +30,6 @@ module "tfe" {
   tfe_tls_enforce                      = var.tfe_tls_enforce
   tfe_hairpin_addressing               = var.tfe_hairpin_addressing
   tfe_run_pipeline_docker_network      = var.tfe_run_pipeline_docker_network
-  tfe_iact_token                       = var.tfe_iact_token
   tfe_iact_subnets                     = var.tfe_iact_subnets
   tfe_iact_time_limit                  = var.tfe_iact_time_limit
   tfe_iact_trusted_proxies             = var.tfe_iact_trusted_proxies

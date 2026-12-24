@@ -43,7 +43,7 @@ locals {
     encryption_password     = split(":", var.sm_tfe_encryption_password_crn)[9]
     database_admin_password = split(":", var.sm_tfe_database_admin_password_crn)[9]
     database_user_password  = split(":", var.sm_tfe_database_user_password_crn)[9]
-    redis_password          = split(":", var.sm_tfe_redis_password_crn)[9]
+    redis_password          = var.sm_tfe_redis_password_crn == null ? "" : split(":", var.sm_tfe_redis_password_crn)[9]
     tls                     = split(":", var.sm_tfe_tls_crn)[9]
     hmac                    = ibm_sm_arbitrary_secret.cos_hmac_key.secret_id
   }

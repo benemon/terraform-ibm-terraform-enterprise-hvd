@@ -72,7 +72,7 @@ locals {
     tfe_hairpin_addressing          = var.tfe_hairpin_addressing
 
     # Initial admin creation token settings
-    tfe_iact_token           = var.tfe_iact_token == null ? "" : var.tfe_iact_token
+    tfe_iact_token           = "" # TFE generates one; a given one would be a second credential in user data
     tfe_iact_subnets         = var.tfe_iact_subnets == null ? "" : var.tfe_iact_subnets
     tfe_iact_time_limit      = var.tfe_iact_time_limit
     tfe_iact_trusted_proxies = var.tfe_iact_trusted_proxies == null ? "" : var.tfe_iact_trusted_proxies
