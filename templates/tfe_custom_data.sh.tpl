@@ -15,8 +15,13 @@ CONTAINER_LOG_GLOB='/var/lib/containers/storage/overlay-containers/*/userdata/ct
 %{ endif ~}
 SM_URL="https://${sm_instance_guid}.private.${sm_region}.secrets-manager.appdomain.cloud"
 log() { printf '%s [%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" | tee -a "$LOGFILE"; }
+# What TFE needs stays in its settings file; the copies made on the way are removed whether or not the start succeeds.
+remove_secret_copies() {
+  rm -f "$TFE_DIR/iam-token" "$TFE_DIR/license.hclic" "$TFE_DIR/encryption-password" "$TFE_DIR/database-user-password" "$TFE_DIR/redis-password" "$TFE_DIR"/cos-*
+}
+
 fail() {
-  rm -f "$TFE_DIR/iam-token" "$TFE_DIR/database-user-password" "$TFE_DIR/redis-password" "$TFE_DIR"/cos-*
+  remove_secret_copies
   log ERROR "TFE startup failed at line $1."
   exit 1
 }
@@ -473,7 +478,7 @@ main() {
   systemctl start tfe.service
 %{ endif ~}
   wait_for_health
-  rm -f "$TFE_DIR/iam-token" "$TFE_DIR/database-user-password" "$TFE_DIR/redis-password" "$TFE_DIR/cos-hmac.json" "$TFE_DIR/cos-access-key-id" "$TFE_DIR/cos-secret-access-key"
+  remove_secret_copies
   log INFO "TFE startup completed."
 }
 main "$@"
