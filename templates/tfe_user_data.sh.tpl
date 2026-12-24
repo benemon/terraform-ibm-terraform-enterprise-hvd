@@ -3,6 +3,7 @@ set -Eeuo pipefail
 trap 'log "ERROR" "Command failed at line $LINENO (exit $?)"' ERR
 
 LOGFILE="/var/log/tfe-cloud-init.log"
+MAINTENANCE_LOGFILE="/var/log/tfe-maintenance.log"
 SYSTEMD_DIR="/etc/systemd/system"
 TFE_CONFIG_DIR="/etc/tfe"
 TFE_TLS_CERTS_DIR="$TFE_CONFIG_DIR/tls"
@@ -127,7 +128,7 @@ function install_logs_agent() {
 [INPUT]
   Name              tail
   Tag               host.*
-  Path              $LOGFILE,$TFE_CONTAINER_LOGS
+  Path              $LOGFILE,$MAINTENANCE_LOGFILE,$TFE_CONTAINER_LOGS
   Path_Key          file
   DB                /var/lib/fluent-bit/fluent-bit.DB
   Buffer_Chunk_Size 32KB
@@ -337,6 +338,8 @@ Description=Fetch the TFE TLS certificate from Secrets Manager and restart TFE w
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/tfe-tls-refresh
+StandardOutput=append:$MAINTENANCE_LOGFILE
+StandardError=append:$MAINTENANCE_LOGFILE
 EOF
   cat > "$SYSTEMD_DIR/tfe-tls-refresh.timer" <<EOF
 [Unit]

@@ -356,7 +356,7 @@ run "podman_startup_script" {
     error_message = "TFE needs /run and /tmp writable on its read-only root filesystem."
   }
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "  Path              $LOGFILE,$TFE_CONTAINER_LOGS\n") && strcontains(script, "TFE_CONTAINER_LOGS='/var/lib/containers/storage/overlay-containers/*/userdata/ctr.log'") && strcontains(script, "\n  remove_iam_token_request\n")])
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "  Path              $LOGFILE,$MAINTENANCE_LOGFILE,$TFE_CONTAINER_LOGS\n") && strcontains(script, "TFE_CONTAINER_LOGS='/var/lib/containers/storage/overlay-containers/*/userdata/ctr.log'") && strcontains(script, "\n  remove_iam_token_request\n")])
     error_message = "The Cloud Logs agent reads the startup log and the container's log file, and the token request is removed."
   }
   assert {
@@ -452,5 +452,14 @@ run "user_data_holds_one_credential_whatever_the_inputs" {
   assert {
     condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : length(regexall("mock-node-api-key", script)) == 1 && strcontains(script, "    - name: \"TFE_IACT_TOKEN\"\n      value: \n")])
     error_message = "No input puts a second credential in user data: the admin creation token is left for TFE to generate."
+  }
+}
+
+run "timer_output_reaches_the_log_agent" {
+  command = apply
+  variables { vm_image_id = "mock-image-id" }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : length(regexall("\\nExecStart=/usr/local/sbin/tfe-tls-refresh\\nStandardOutput=append:\\$MAINTENANCE_LOGFILE\\nStandardError=append:\\$MAINTENANCE_LOGFILE\\n", script)) == 1 && length(regexall("\\n  Path +\\$LOGFILE,\\$MAINTENANCE_LOGFILE,", script)) == 1])
+    error_message = "The timer's service writes to a file, and the log agent reads it: it does not read the journal."
   }
 }
