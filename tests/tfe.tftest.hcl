@@ -336,3 +336,38 @@ run "container_runtime_must_be_supported" {
   variables { container_runtime = "containerd" }
   expect_failures = [var.container_runtime]
 }
+
+run "podman_startup_script" {
+  command = apply
+  variables { vm_image_id = "mock-image-id" }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "\n  systemctl start tfe.service\n") && !strcontains(script, "systemctl enable --now tfe.service")])
+    error_message = "A Quadlet unit is generated: it is started, not enabled."
+  }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "chmod 0750 \"$TLS_DIR\"\n  chmod 0640 \"$TLS_DIR\"/*.pem") && !strcontains(script, "chmod 0600 \"$TLS_DIR\"/*.pem")])
+    error_message = "The container's user, in group root, must be able to read the certificate files."
+  }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "    - mountPath: \"/run\"\n      name: \"run\"\n    - mountPath: \"/tmp\"\n      name: \"tmp\"")])
+    error_message = "TFE needs /run and /tmp writable on its read-only root filesystem."
+  }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : length(regexall("\n  remove_secret_copies\n", script)) == 2 && strcontains(script, "\"$TFE_DIR/license.hclic\" \"$TFE_DIR/encryption-password\"")])
+    error_message = "Secret copies are removed after a successful start and after a failed one."
+  }
+}
+
+run "docker_startup_script" {
+  command = apply
+  variables {
+    vm_image_id          = "mock-image-id"
+    vm_os_distro         = "ubuntu"
+    container_runtime    = "docker"
+    tfe_operational_mode = "external"
+  }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "\n  systemctl enable --now tfe.service\n") && strcontains(script, "mkdir -p /run/sshd\n  sshd -t\n") && strcontains(script, "CONTAINER_LOG_GLOB='/var/lib/docker/containers/*/*-json.log'") && strcontains(script, "docker compose -f /etc/tfe/compose.yaml up -d")])
+    error_message = "The Docker path enables its unit, checks sshd after creating its directory, and reads Docker's log files."
+  }
+}
