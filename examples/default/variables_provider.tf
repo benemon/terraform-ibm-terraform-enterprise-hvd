@@ -14,3 +14,8 @@ terraform {
 provider "ibm" {
   region = var.region
 }
+
+variable "region" {
+  type        = string
+  description = "IBM Cloud region to deploy TFE in."
+}

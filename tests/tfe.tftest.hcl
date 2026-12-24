@@ -121,7 +121,7 @@ run "active_active_configuration" {
     error_message = "Active-active mode creates Redis and opens the node cluster port."
   }
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "TFE_REDIS_USER=admin") && strcontains(script, "TFE_OBJECT_STORAGE_S3_USE_INSTANCE_PROFILE=false") && strcontains(script, "TFE_DATABASE_PARAMETERS=%s") && strcontains(script, "sslmode=require") && strcontains(script, "s3.direct.eu-gb.cloud-object-storage.appdomain.cloud") && strcontains(script, "terraform-enterprise:2.1.2") && strcontains(script, "/api/v1/health/readiness") && strcontains(script, "Path              $LOGFILE,$CONTAINER_LOG_GLOB") && strcontains(script, "LogDriver=k8s-file") && startswith(script, "#! /bin/bash")])
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "TFE_REDIS_USER=admin") && strcontains(script, "TFE_OBJECT_STORAGE_S3_USE_INSTANCE_PROFILE=false") && strcontains(script, "TFE_DATABASE_PARAMETERS=%s") && strcontains(script, "TFE_DATABASE_HOST=%s:%s") && strcontains(script, "sslmode=require") && strcontains(script, "s3.direct.eu-gb.cloud-object-storage.appdomain.cloud") && strcontains(script, "terraform-enterprise:2.1.2") && strcontains(script, "/api/v1/health/readiness") && strcontains(script, "Path              $LOGFILE,$CONTAINER_LOG_GLOB") && strcontains(script, "LogDriver=k8s-file") && startswith(script, "#! /bin/bash")])
     error_message = "The rendered startup script contains the IBM service settings and the readiness endpoint."
   }
   assert {

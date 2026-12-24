@@ -140,7 +140,9 @@ CURL
 %{ else ~}
   cat "$TLS_DIR/chain.pem" "$TLS_DIR/database-ca.pem" > "$TLS_DIR/bundle.pem"
 %{ endif ~}
-  chmod 0600 "$TLS_DIR"/*.pem
+  # The container runs TFE as a user of its own in group root; nothing else on the node is in that group.
+  chmod 0750 "$TLS_DIR"
+  chmod 0640 "$TLS_DIR"/*.pem
   retrieve_secret '${sm_secret_ids.hmac}' payload "$TFE_DIR/cos-hmac.json"
   jq -er '.access_key_id' "$TFE_DIR/cos-hmac.json" > "$TFE_DIR/cos-access-key-id"
   jq -er '.secret_access_key' "$TFE_DIR/cos-hmac.json" > "$TFE_DIR/cos-secret-access-key"
@@ -190,7 +192,7 @@ write_config() {
     printf 'TFE_LICENSE=%s\n' "$(tr -d '\n' < "$TFE_DIR/license.hclic")"
     printf 'TFE_OPERATIONAL_MODE=%s\nTFE_ENCRYPTION_PASSWORD=%s\n' '${operational_mode}' "$(cat "$TFE_DIR/encryption-password")"
     printf 'TFE_CAPACITY_CONCURRENCY=10\nTFE_RUN_PIPELINE_DRIVER=docker\nTFE_HTTP_PORT=8080\nTFE_HTTPS_PORT=8443\n'
-    printf 'TFE_DATABASE_HOST=%s\nTFE_DATABASE_NAME=%s\nTFE_DATABASE_USER=%s\n' '${database_host}' '${database_name}' '${database_user}'
+    printf 'TFE_DATABASE_HOST=%s:%s\nTFE_DATABASE_NAME=%s\nTFE_DATABASE_USER=%s\n' '${database_host}' '${database_port}' '${database_name}' '${database_user}'
     printf 'TFE_DATABASE_PASSWORD=%s\nTFE_DATABASE_PARAMETERS=%s\n' "$(cat "$TFE_DIR/database-user-password")" '${tfe_database_parameters}'
     printf 'TFE_OBJECT_STORAGE_TYPE=s3\nTFE_OBJECT_STORAGE_S3_BUCKET=%s\nTFE_OBJECT_STORAGE_S3_REGION=%s\n' '${cos_bucket}' '${cos_region}'
     printf 'TFE_OBJECT_STORAGE_S3_ENDPOINT=%s\nTFE_OBJECT_STORAGE_S3_USE_INSTANCE_PROFILE=false\n' '${cos_endpoint}'
@@ -389,9 +391,9 @@ jq -er '.private_key' "$work/secret.json" > "$work/key.pem"
 jq -r '.intermediate // empty' "$work/secret.json" > "$work/chain.pem"
 [[ "$(openssl x509 -in "$work/cert.pem" -noout -pubkey | openssl sha256)" == "$(openssl pkey -in "$work/key.pem" -pubout | openssl sha256)" ]]
 if ! cmp -s "$work/cert.pem" "$TLS_DIR/cert.pem" || ! cmp -s "$work/key.pem" "$TLS_DIR/key.pem" || ! cmp -s "$work/chain.pem" "$TLS_DIR/chain.pem"; then
-  install -m 0600 "$work/cert.pem" "$TLS_DIR/cert.pem"
-  install -m 0600 "$work/key.pem" "$TLS_DIR/key.pem"
-  install -m 0600 "$work/chain.pem" "$TLS_DIR/chain.pem"
+  install -m 0640 "$work/cert.pem" "$TLS_DIR/cert.pem"
+  install -m 0640 "$work/key.pem" "$TLS_DIR/key.pem"
+  install -m 0640 "$work/chain.pem" "$TLS_DIR/chain.pem"
 %{ if operational_mode == "active-active" ~}
   cat "$TLS_DIR/chain.pem" "$TLS_DIR/database-ca.pem" "$TLS_DIR/redis-ca.pem" > "$TLS_DIR/bundle.pem"
 %{ else ~}
@@ -464,7 +466,12 @@ main() {
   install_tls_refresh
   log INFO "Starting the TFE service."
   systemctl daemon-reload
+%{ if container_runtime == "docker" ~}
   systemctl enable --now tfe.service
+%{ else ~}
+  # Quadlet generates the unit, enabled by its [Install] section; systemd refuses to enable a generated unit.
+  systemctl start tfe.service
+%{ endif ~}
   wait_for_health
   rm -f "$TFE_DIR/iam-token" "$TFE_DIR/database-user-password" "$TFE_DIR/redis-password" "$TFE_DIR/cos-hmac.json" "$TFE_DIR/cos-access-key-id" "$TFE_DIR/cos-secret-access-key"
   log INFO "TFE startup completed."
