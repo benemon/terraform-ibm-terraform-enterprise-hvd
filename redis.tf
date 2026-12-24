@@ -1,6 +1,7 @@
 # Copyright IBM Corp. 2026
 # SPDX-License-Identifier: MPL-2.0
 
+# TFE uses Redis only when more than one instance shares its work.
 resource "ibm_database" "redis" {
   count = var.tfe_operational_mode == "active-active" ? 1 : 0
 

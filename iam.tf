@@ -1,6 +1,9 @@
 # Copyright IBM Corp. 2026
 # SPDX-License-Identifier: MPL-2.0
 
+#------------------------------------------------------------------------------
+# TFE node identity
+#------------------------------------------------------------------------------
 resource "ibm_iam_service_id" "node" {
   name        = "${var.friendly_name_prefix}-tfe-node"
   description = "Identity TFE nodes use to read their secrets and send logs"

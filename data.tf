@@ -19,9 +19,14 @@ data "ibm_is_images" "stock" {
 }
 
 locals {
+  # eu-gb-1 is a zone of the region eu-gb.
   region = regex("^(.+)-[0-9]+$", data.ibm_is_subnet.tfe[0].zone)[0]
 
+  # The base image of each distribution, e.g. red-10-amd64, not the SAP or AI variants. TFE is supported on
+  # Ubuntu up to 24.04.
   vm_image_os_pattern = var.vm_os_distro == "rhel" ? "^red-[0-9]+-amd64$" : "^ubuntu-24-04-amd64$"
+  # Stock image names end in version and build numbers, e.g. ibm-redhat-10-2-minimal-amd64-4. The numbers are
+  # zero-padded so that the newest image of the newest release sorts last.
   stock_images = var.vm_image_id == null ? {
     for image in data.ibm_is_images.stock[0].images :
     join("-", [for number in regexall("[0-9]+", image.name) : format("%05d", tonumber(number))]) => image.id
@@ -29,6 +34,7 @@ locals {
   } : {}
   vm_image_id = var.vm_image_id != null ? var.vm_image_id : local.stock_images[reverse(sort(keys(local.stock_images)))[0]]
 
+  # crn:v1:bluemix:public:secrets-manager:<region>:a/<account>:<instance guid>:secret:<secret id>
   sm_license       = split(":", var.sm_tfe_license_crn)
   sm_region        = local.sm_license[5]
   sm_instance_guid = local.sm_license[7]
@@ -42,9 +48,11 @@ locals {
     hmac                    = ibm_sm_arbitrary_secret.cos_hmac_key.secret_id
   }
 
+  # crn:v1:bluemix:public:logs:<region>:a/<account>:<instance guid>::
   cloud_logs               = split(":", var.cloud_logs_instance_crn)
   cloud_logs_instance_guid = local.cloud_logs[7]
-  cloud_logs_ingress_host  = "${local.cloud_logs_instance_guid}.ingress.private.${local.cloud_logs[5]}.logs.cloud.ibm.com"
+  # The private ingestion endpoint, reached from a VPC over the service endpoint network on port 3443.
+  cloud_logs_ingress_host = "${local.cloud_logs_instance_guid}.ingress.private.${local.cloud_logs[5]}.logs.cloud.ibm.com"
 }
 
 data "ibm_sm_arbitrary_secret" "database_admin_password" {

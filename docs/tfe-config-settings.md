@@ -1,6 +1,6 @@
 # TFE configuration settings
 
-The startup script, [tfe_custom_data.sh.tpl](../templates/tfe_custom_data.sh.tpl), writes TFE's settings when an instance first boots: `/etc/tfe/tfe.env`, and from it a Docker Compose file or a Podman pod manifest. Some values come from this module's inputs, some from resources the module creates, and some are read from Secrets Manager on the instance.
+The startup script, [tfe_user_data.sh.tpl](../templates/tfe_user_data.sh.tpl), writes TFE's settings when an instance first boots: a Docker Compose file, `/etc/tfe/docker-compose.yaml`, or a Podman pod manifest, `/etc/tfe/tfe-pod.yaml`. Some values come from this module's inputs, some from resources the module creates, and some are read from Secrets Manager on the instance.
 
 TFE's data is in the database and the bucket. Change a setting by changing the input and replacing each instance in turn, not by editing the files on a running instance.
 
@@ -14,4 +14,4 @@ The [TFE configuration reference](https://developer.hashicorp.com/terraform/ente
 
 ## Where to look in the code
 
-In [compute.tf](../compute.tf), the `user_data_args` map holds the values passed to the startup script. In the script, the `write_config` function writes the settings and the container definition.
+In [compute.tf](../compute.tf), the `user_data_args` map holds the values passed to the startup script. In the script, the `generate_tfe_docker_compose_file` and `generate_tfe_podman_manifest` functions write the settings and the container definition.

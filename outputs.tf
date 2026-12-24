@@ -30,3 +30,8 @@ output "tfe_object_storage_bucket_name" {
   description = "Name of the TFE Cloud Object Storage bucket."
   value       = ibm_cos_bucket.tfe.bucket_name
 }
+
+output "tfe_admin_console_url_pattern" {
+  value       = !var.tfe_admin_console_disabled ? "https://${var.tfe_fqdn}:${var.tfe_admin_https_port}" : null
+  description = "URL pattern to access the TFE Admin Console. Only applicable if `tfe_admin_console_disabled` is set to false."
+}

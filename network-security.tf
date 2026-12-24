@@ -1,6 +1,10 @@
 # Copyright IBM Corp. 2026
 # SPDX-License-Identifier: MPL-2.0
 
+#------------------------------------------------------------------------------
+# Security groups
+#------------------------------------------------------------------------------
+# Created only when no group is given.
 resource "ibm_is_security_group" "tfe" {
   count = var.tfe_security_group_id == null ? 1 : 0
 
@@ -10,6 +14,7 @@ resource "ibm_is_security_group" "tfe" {
   tags           = var.resource_tags
 }
 
+# Created only when no group is given.
 resource "ibm_is_security_group" "lb" {
   count = var.lb_security_group_id == null ? 1 : 0
 
@@ -19,6 +24,9 @@ resource "ibm_is_security_group" "lb" {
   tags           = var.resource_tags
 }
 
+#------------------------------------------------------------------------------
+# Load balancer rules
+#------------------------------------------------------------------------------
 resource "ibm_is_security_group_rule" "lb_ingress_443_cidr" {
   count = length(var.cidr_allow_ingress_tfe_443)
 
@@ -49,6 +57,9 @@ resource "ibm_is_security_group_rule" "lb_egress_all" {
   remote    = "0.0.0.0/0"
 }
 
+#------------------------------------------------------------------------------
+# TFE instance rules
+#------------------------------------------------------------------------------
 resource "ibm_is_security_group_rule" "tfe_ingress_lb" {
   group     = local.tfe_security_group_id
   direction = "inbound"
@@ -99,4 +110,33 @@ resource "ibm_is_security_group_rule" "tfe_egress_all" {
   group     = local.tfe_security_group_id
   direction = "outbound"
   remote    = "0.0.0.0/0"
+}
+
+#------------------------------------------------------------------------------
+# Admin Console
+#------------------------------------------------------------------------------
+resource "ibm_is_security_group_rule" "lb_ingress_admin_console_cidr" {
+  count = var.tfe_admin_console_disabled ? 0 : length(var.cidr_allow_ingress_tfe_admin_console)
+
+  group     = local.lb_security_group_id
+  direction = "inbound"
+  remote    = var.cidr_allow_ingress_tfe_admin_console[count.index]
+
+  tcp {
+    port_min = var.tfe_admin_https_port
+    port_max = var.tfe_admin_https_port
+  }
+}
+
+resource "ibm_is_security_group_rule" "tfe_ingress_admin_console_lb" {
+  count = var.tfe_admin_console_disabled ? 0 : 1
+
+  group     = local.tfe_security_group_id
+  direction = "inbound"
+  remote    = local.lb_security_group_id
+
+  tcp {
+    port_min = var.tfe_admin_https_port
+    port_max = var.tfe_admin_https_port
+  }
 }

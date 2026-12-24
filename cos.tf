@@ -3,6 +3,9 @@
 
 
 
+#------------------------------------------------------------------------------
+# Object storage
+#------------------------------------------------------------------------------
 resource "ibm_cos_bucket" "tfe" {
   bucket_name          = "${var.friendly_name_prefix}-tfe-${substr(split(":", var.cos_instance_crn)[7], 0, 8)}"
   resource_instance_id = var.cos_instance_crn
@@ -33,8 +36,9 @@ resource "ibm_iam_service_policy" "cos_writer" {
 resource "ibm_resource_key" "cos_writer" {
   name                 = "${var.friendly_name_prefix}-tfe-cos-writer"
   resource_instance_id = var.cos_instance_crn
-  role                 = "NONE"
-  depends_on           = [ibm_iam_service_policy.cos_writer]
+  # Any other role is granted on the whole instance; access comes from the bucket policy alone.
+  role       = "NONE"
+  depends_on = [ibm_iam_service_policy.cos_writer]
 
   parameters = {
     HMAC          = true

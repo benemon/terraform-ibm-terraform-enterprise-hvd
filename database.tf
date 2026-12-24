@@ -1,6 +1,8 @@
 # Copyright IBM Corp. 2026
 # SPDX-License-Identifier: MPL-2.0
 
+# The database checks a user's password when it is planned, so the password cannot be generated in the apply
+# that creates the database. It is read from Secrets Manager, where it exists already.
 resource "ibm_database" "tfe" {
   name              = "${var.friendly_name_prefix}-tfe-postgresql"
   service           = "databases-for-postgresql"
@@ -23,6 +25,8 @@ resource "ibm_database" "tfe" {
     password = data.ibm_sm_arbitrary_secret.database_user_password.payload
   }
 
+  # The private endpoint answers any IBM Cloud account on the private network. The allow-list admits this
+  # VPC's service endpoint source addresses only. The service refuses two entries with one description.
   dynamic "allowlist" {
     for_each = data.ibm_is_vpc.this.cse_source_addresses
     content {

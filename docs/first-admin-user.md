@@ -1,6 +1,6 @@
 # First admin user
 
-A new TFE has no users. TFE issues an initial admin creation token to anyone who can run a command on an instance.
+A new TFE has no users. TFE issues an initial admin creation token to anyone who can run a command on an instance. Set `tfe_iact_subnets` to let clients in those ranges retrieve it from the API instead, for `tfe_iact_time_limit` minutes after TFE starts.
 
 1. On any instance, read the token.
 

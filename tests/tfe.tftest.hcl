@@ -121,21 +121,24 @@ run "active_active_configuration" {
     error_message = "Active-active mode creates Redis and opens the node cluster port."
   }
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "TFE_REDIS_USER=admin") && strcontains(script, "TFE_OBJECT_STORAGE_S3_USE_INSTANCE_PROFILE=false") && strcontains(script, "TFE_DATABASE_PARAMETERS=%s") && strcontains(script, "TFE_DATABASE_HOST=%s:%s") && strcontains(script, "sslmode=require") && strcontains(script, "s3.direct.eu-gb.cloud-object-storage.appdomain.cloud") && strcontains(script, "terraform-enterprise:2.1.2") && strcontains(script, "/api/v1/health/readiness") && strcontains(script, "Path              $LOGFILE,$CONTAINER_LOG_GLOB") && strcontains(script, "LogDriver=k8s-file") && startswith(script, "#! /bin/bash")])
-    error_message = "The rendered startup script contains the IBM service settings and the readiness endpoint."
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "    - name: \"TFE_REDIS_USER\"\n      value: admin\n") && strcontains(script, "    - name: \"TFE_REDIS_USE_TLS\"\n      value: true\n") && strcontains(script, "    - name: \"TFE_VAULT_CLUSTER_ADDRESS\"")])
+    error_message = "IBM's Redis needs its user name and TLS, and the nodes their cluster address."
   }
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "create extension if not exists hstore;") && strcontains(script, "create extension if not exists \"uuid-ossp\";") && strcontains(script, "create extension if not exists citext;") && strcontains(script, "pg_advisory_xact_lock") && strcontains(script, "sslmode=verify-full")])
-    error_message = "The startup script installs PostgreSQL extensions under TLS verification."
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "    - name: \"TFE_DATABASE_HOST\"\n      value: mock-db.private.databases.appdomain.cloud:31000\n") && strcontains(script, "      value: \"false\"\n    - name: \"TFE_OBJECT_STORAGE_S3_ACCESS_KEY_ID\"\n      value: $TFE_OBJECT_STORAGE_S3_ACCESS_KEY_ID\n") && strcontains(script, "      value: https://s3.direct.eu-gb.cloud-object-storage.appdomain.cloud\n") && strcontains(script, "image: images.releases.hashicorp.com/hashicorp/terraform-enterprise:2.1.2\n")])
+    error_message = "The database host carries its port, object storage uses HMAC keys on the direct endpoint, and the image is the pinned one."
   }
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "TFE certificate refresh failed") && strcontains(script, "openssl pkey")])
-    error_message = "The certificate refresh reports failure and verifies its public key against the private key."
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "create extension if not exists hstore;") && strcontains(script, "create extension if not exists \"uuid-ossp\";") && strcontains(script, "create extension if not exists citext;") && strcontains(script, "pg_advisory_xact_lock") && strcontains(script, "sslmode=verify-full sslrootcert=$TFE_TLS_CERTS_DIR/database-ca.pem") && strcontains(script, "Could not connect to the TFE database as 'tfeuser'")])
+    error_message = "The startup script creates the PostgreSQL extensions under TLS verification and names a failure to connect."
   }
-
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : length(regexall("mock-node-api-key", script)) == 1 && !strcontains(script, "MockDatabasePassword01") && !strcontains(script, "mock-hmac-secret")])
-    error_message = "Only the node API key is embedded in user data; service passwords and HMAC keys are read by the node."
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "openssl pkey -in \"$work/key.pem\" -pubout | openssl sha256)\" ]]\ninstall -m 0640") && strcontains(script, "\nsystemctl restart tfe.service\n")])
+    error_message = "The certificate refresh checks the certificate against the key before installing either, then restarts TFE."
+  }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : length(regexall("mock-node-api-key", script)) == 1 && !strcontains(script, "MockDatabasePassword01") && !strcontains(script, "MockRedisPassword0001") && !strcontains(script, "mock-hmac-secret") && !strcontains(script, "--password $TFE_LICENSE")])
+    error_message = "Only the node API key is embedded in user data, and the license is not passed on a command line."
   }
 }
 
@@ -146,7 +149,7 @@ run "external_mode_omits_redis_and_cluster_port" {
     tfe_operational_mode = "external"
   }
   assert {
-    condition     = length(ibm_database.redis) == 0 && length(ibm_is_security_group_rule.tfe_ingress_cluster) == 0 && alltrue([for script in nonsensitive(local.user_data_rendered) : !strcontains(script, "TFE_REDIS_USER") && !strcontains(script, "containerPort: 8201")])
+    condition     = length(ibm_database.redis) == 0 && length(ibm_is_security_group_rule.tfe_ingress_cluster) == 0 && alltrue([for script in nonsensitive(local.user_data_rendered) : !strcontains(script, "TFE_REDIS_HOST") && !strcontains(script, "hostPort: 8201") && !strcontains(script, "TFE_VAULT_CLUSTER_ADDRESS")])
     error_message = "External mode does not create Redis or open the TFE cluster port."
   }
 }
@@ -341,11 +344,11 @@ run "podman_startup_script" {
   command = apply
   variables { vm_image_id = "mock-image-id" }
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "\n  systemctl start tfe.service\n") && !strcontains(script, "systemctl enable --now tfe.service")])
-    error_message = "A Quadlet unit is generated: it is started, not enabled."
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : startswith(script, "#!/usr/bin/env bash\n") && strcontains(script, "\n    systemctl start tfe.service\n") && !strcontains(script, "systemctl enable --now tfe.service") && strcontains(script, "[Kube]\nYaml=tfe-pod.yaml\nLogDriver=k8s-file\n")])
+    error_message = "The script starts with its interpreter; a Quadlet unit is started, not enabled, and logs to a file."
   }
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "chmod 0750 \"$TLS_DIR\"\n  chmod 0640 \"$TLS_DIR\"/*.pem") && !strcontains(script, "chmod 0600 \"$TLS_DIR\"/*.pem")])
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "chmod 0750 $TFE_TLS_CERTS_DIR\n") && length(regexall("chmod 0640 \"\\$DESTINATION_PATH\"", script)) == 1])
     error_message = "The container's user, in group root, must be able to read the certificate files."
   }
   assert {
@@ -353,8 +356,12 @@ run "podman_startup_script" {
     error_message = "TFE needs /run and /tmp writable on its read-only root filesystem."
   }
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : length(regexall("\n  remove_secret_copies\n", script)) == 2 && strcontains(script, "\"$TFE_DIR/license.hclic\" \"$TFE_DIR/encryption-password\"")])
-    error_message = "Secret copies are removed after a successful start and after a failed one."
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "  Path              $LOGFILE,$TFE_CONTAINER_LOGS\n") && strcontains(script, "TFE_CONTAINER_LOGS='/var/lib/containers/storage/overlay-containers/*/userdata/ctr.log'") && strcontains(script, "\n  remove_iam_token_request\n")])
+    error_message = "The Cloud Logs agent reads the startup log and the container's log file, and the token request is removed."
+  }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "for attempt in $(seq 1 240); do") && strcontains(script, "HEALTH_CHECK_PATH=\"/api/v1/health/readiness\"")])
+    error_message = "The readiness wait covers a first start that creates the database schema."
   }
 }
 
@@ -367,7 +374,38 @@ run "docker_startup_script" {
     tfe_operational_mode = "external"
   }
   assert {
-    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "\n  systemctl enable --now tfe.service\n") && strcontains(script, "mkdir -p /run/sshd\n  sshd -t\n") && strcontains(script, "CONTAINER_LOG_GLOB='/var/lib/docker/containers/*/*-json.log'") && strcontains(script, "docker compose -f /etc/tfe/compose.yaml up -d")])
-    error_message = "The Docker path enables its unit, checks sshd after creating its directory, and reads Docker's log files."
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "mkdir -p /run/sshd\n  sshd -t\n") && strcontains(script, "TFE_CONTAINER_LOGS='/var/lib/docker/containers/*/*-json.log'") && strcontains(script, "\ndocker compose --file /etc/tfe/docker-compose.yaml restart\n") && strcontains(script, "DOCKER_VERSION=\"5:28.0.1-1~ubuntu.")])
+    error_message = "The Docker path checks sshd after creating its directory, reads Docker's log files, restarts through Compose and installs the pinned Docker version."
   }
+}
+
+run "admin_console_is_off_by_default" {
+  command = apply
+  variables { vm_image_id = "mock-image-id" }
+  assert {
+    condition     = length(ibm_is_lb_listener.admin_console) == 0 && length(ibm_is_security_group_rule.tfe_ingress_admin_console_lb) == 0 && alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "    - name: \"TFE_ADMIN_CONSOLE_DISABLED\"\n      value: \"true\"")])
+    error_message = "The admin console is disabled and nothing listens for it unless it is asked for."
+  }
+}
+
+run "admin_console_listener" {
+  command = apply
+  variables {
+    vm_image_id                          = "mock-image-id"
+    tfe_admin_console_disabled           = false
+    cidr_allow_ingress_tfe_admin_console = ["10.0.0.0/8"]
+  }
+  assert {
+    condition     = ibm_is_lb_listener.admin_console[0].port == 9443 && ibm_is_security_group_rule.lb_ingress_admin_console_cidr[0].remote == "10.0.0.0/8" && length(ibm_is_lb_pool_member.admin_console) == 1 && output.tfe_admin_console_url_pattern == "https://tfe.example.com:9443"
+    error_message = "With the admin console enabled the load balancer listens on its port for the given ranges only."
+  }
+}
+
+run "admin_console_needs_ranges" {
+  command = plan
+  variables {
+    vm_image_id                = "mock-image-id"
+    tfe_admin_console_disabled = false
+  }
+  expect_failures = [var.cidr_allow_ingress_tfe_admin_console]
 }
