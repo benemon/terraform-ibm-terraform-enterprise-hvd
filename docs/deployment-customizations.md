@@ -12,4 +12,4 @@ The module uses supplied security group IDs when present. Otherwise it creates t
 
 ## Logs
 
-Every node sends `/var/log/tfe-cloud-init.log` and `/var/log/terraform-enterprise/*.log` to the IBM Cloud Logs instance. The agent is installed during bootstrap before the TFE image is pulled.
+Every instance sends its startup log, `/var/log/tfe-cloud-init.log`, and the TFE container's log to the IBM Cloud Logs instance. The container's log is the file its runtime writes: Docker's `json-file` log, or Podman's `k8s-file` log. The agent is installed before anything that reads a secret, so a failed start is visible without logging in to the instance.

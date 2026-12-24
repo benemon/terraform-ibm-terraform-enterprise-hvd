@@ -1,22 +1,73 @@
 # Terraform Enterprise HVD on IBM Cloud VPC
 
-Terraform module that deploys Terraform Enterprise on IBM Cloud VPC instances and uses IBM Cloud managed services for PostgreSQL, Redis, object storage, secrets, logs, key management and DNS.
+Terraform module aligned with HashiCorp Validated Designs (HVD) to deploy Terraform Enterprise (TFE) on IBM Cloud VPC virtual server instances, using Docker or Podman, with IBM Cloud's managed PostgreSQL, Redis and Object Storage.
 
 ## Prerequisites
 
-The [terraform-ibm-prereqs](https://github.com/IBM/terraform-ibm-prereqs) module supplies the VPC, subnets, service instances, security groups, secret group, generated secrets and `tfe.auto.tfvars`. Run the generated vars file from this module's root directory.
+* Terraform CLI `>= 1.9` installed on workstations
+* `Git` CLI and Visual Studio Code editor installed on workstations are strongly recommended
+* IBM Cloud account that TFE will be hosted in with permissions to provision these [resources](#resources) via Terraform CLI
+* A VPC with subnets for the TFE instances and separate subnets for the load balancer, with outbound internet access for the instances
+* A [Secrets Manager](https://cloud.ibm.com/docs/secrets-manager) instance with one secret group holding the TFE license, the TFE encryption password, the TLS certificate and private key as one certificate secret, the passwords of the database's `admin` user and of the user TFE connects as, and the Redis password
+* A [Key Protect or Key Protect Dedicated](https://cloud.ibm.com/docs/key-protect) instance
+* A [Cloud Object Storage](https://cloud.ibm.com/docs/cloud-object-storage) instance, authorized to use the Key Protect instance
+* An [IBM Cloud Logs](https://cloud.ibm.com/docs/cloud-logs) instance, which the instances send their logs to
+* (Optional) A [DNS Services](https://cloud.ibm.com/docs/dns-svcs) private zone or a [Cloud Internet Services](https://cloud.ibm.com/docs/cis) domain for the TFE name
 
-## Usage
+The `terraform-ibm-prereqs` module creates all of these except the DNS Services zone.
 
-```hcl
-module "tfe" {
-  source = "./terraform-ibm-terraform-enterprise-hvd"
-}
+## Supported operating systems
+
+| Distribution | Container runtime | Architecture | Image source |
+|--------------|-------------------|--------------|--------------|
+| Red Hat Enterprise Linux 10 | Podman | amd64 | IBM stock image: the newest for `vm_os_distro = "rhel"`, or `vm_image_id` |
+| Ubuntu 24.04 LTS | Docker | amd64 | IBM stock image: the newest 24.04 for `vm_os_distro = "ubuntu"`, or `vm_image_id` |
+
+`container_runtime` must be `podman` on RHEL and `docker` on Ubuntu.
+
+## Architecture
+
+* `instance_count` TFE instances spread over `tfe_subnet_ids`. Each has a reserved address that it keeps when it is replaced. More than one instance requires `tfe_operational_mode = "active-active"`, the default.
+* A Databases for PostgreSQL deployment on its private endpoint. Its allow-list admits this VPC only. TFE connects as `tfe_database_user`.
+* In `active-active` mode, a Databases for Redis deployment on its private endpoint, with the same allow-list.
+* A Cloud Object Storage bucket encrypted with a Key Protect root key this module creates. TFE reaches it with HMAC credentials that can write to that bucket and nothing else.
+* One Application Load Balancer on `lb_subnet_ids` serves TFE on 443 with TCP passthrough. TLS ends on the instances.
+* No instance has a public address. No port is open to anyone until an allow-list input names them.
+
+## Identities
+
+| Identity | Can read | Can use |
+|----------|----------|---------|
+| TFE instances | The secret group in `sm_tfe_secret_group_id` | Sender on the Cloud Logs instance |
+| Object storage | | Writer on the TFE bucket |
+
+The object storage identity's HMAC credentials are a Secrets Manager secret in the TFE secret group, which this module creates.
+
+## Deployment
+
+1. Deploy the prerequisites with the `terraform-ibm-prereqs` module. It writes `tfe.auto.tfvars`, which sets this module's inputs for everything it created.
+1. Copy [`examples/default`](./examples/default) and that file into one directory, set the remaining inputs in `terraform.tfvars` from `terraform.tfvars.example`, and run `terraform init` and `terraform apply`.
+1. Create the first admin user: see [First admin user](./docs/first-admin-user.md).
+
+Each instance's startup script writes `/var/log/tfe-cloud-init.log`, which is also sent to Cloud Logs, and ends by waiting for TFE to report ready. The first instance of a new deployment takes several minutes from the start of TFE to ready, while TFE creates its database schema.
+
+## Replacing an instance
+
+Nothing replaces an instance that fails. The load balancer stops sending it traffic.
+
+```shell
+terraform apply -replace='module.tfe.ibm_is_instance.tfe[1]'
 ```
 
-See [examples/default](examples/default) for a complete configuration. Review [deployment customizations](docs/deployment-customizations.md), [certificate rotation](docs/certificate-rotation.md), [version upgrades](docs/version-upgrades.md) and [first admin user](docs/first-admin-user.md).
+The new instance has the same name and address. A running instance keeps the startup script and the image it booted with: a change to the module's inputs, or a newer stock image, reaches an instance only when it is replaced. Replace one at a time.
 
-## Inputs
+## Docs
+
+* [Deployment customizations](./docs/deployment-customizations.md)
+* [Configuration settings](./docs/tfe-config-settings.md)
+* [First admin user](./docs/first-admin-user.md)
+* [Version upgrades](./docs/tfe-version-upgrades.md)
+* [Certificate rotation](./docs/tfe-cert-rotation.md)
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
