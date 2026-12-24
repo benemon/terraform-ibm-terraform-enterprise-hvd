@@ -35,6 +35,8 @@ KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 SSH
   chmod 0600 /etc/ssh/sshd_config.d/00-key-only.conf
+  # Ubuntu 24.04 starts sshd on the first connection: until then the directory its check needs is absent.
+  mkdir -p /run/sshd
   sshd -t
   systemctl reload-or-restart ssh 2>/dev/null || systemctl reload-or-restart sshd
 }
