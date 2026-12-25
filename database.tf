@@ -12,6 +12,8 @@ resource "ibm_database" "tfe" {
   resource_group_id = var.resource_group_id
   service_endpoints = "private"
   adminpassword     = data.ibm_sm_arbitrary_secret.database_admin_password.payload
+  # The service's default admits 100 client connections, which two nodes fit within and three do not.
+  configuration = var.database_max_connections == null ? null : jsonencode({ max_connections = var.database_max_connections })
 
   group {
     group_id = "member"

@@ -485,3 +485,24 @@ run "run_image_is_pulled_at_start" {
     error_message = "Each node pulls the run image, without signing in, before Terraform Enterprise starts."
   }
 }
+
+run "database_connection_limit" {
+  command = apply
+  variables {
+    vm_image_id              = "mock-image-id"
+    database_max_connections = 315
+  }
+  assert {
+    condition     = jsondecode(ibm_database.tfe.configuration) == { max_connections = 315 }
+    error_message = "The connection limit given is set on the PostgreSQL deployment."
+  }
+}
+
+run "database_connection_limit_is_the_service_default_unless_given" {
+  command = apply
+  variables { vm_image_id = "mock-image-id" }
+  assert {
+    condition     = ibm_database.tfe.configuration == null
+    error_message = "Without a limit the deployment's configuration is left to the service."
+  }
+}

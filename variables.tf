@@ -547,6 +547,17 @@ variable "tfe_database_parameters" {
   default     = "sslmode=require"
 }
 
+variable "database_max_connections" {
+  type        = number
+  description = "Maximum number of connections to the PostgreSQL deployment, of which the service reserves 15. When `null`, the service's default of 115. Every node holds connection pools: allow about 100 a node, and raise this before adding a third node. The service restarts the database to apply a change, and asks for 5 to 10 MB of memory a connection."
+  default     = null
+
+  validation {
+    condition     = var.database_max_connections == null || coalesce(var.database_max_connections, 115) >= 115
+    error_message = "Value must be at least the service's default of 115."
+  }
+}
+
 variable "database_plan" {
   type        = string
   description = "Plan of the PostgreSQL deployment."
