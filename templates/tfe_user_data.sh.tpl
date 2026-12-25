@@ -727,6 +727,17 @@ function pull_tfe_app_image {
   $TFE_CONTAINER_RUNTIME pull ${tfe_image_repository_url}/${tfe_image_name}:${tfe_image_tag}
 }
 
+# Terraform Enterprise starts a run's container from an image already on the node. A node that cannot fetch
+# the image stops here, out of the load balancer, instead of failing the runs it is given.
+function pull_run_pipeline_image {
+  local TFE_CONTAINER_RUNTIME="$1"
+
+  if [[ -n "${tfe_run_pipeline_image}" ]]; then
+    log "INFO" "Pulling the run image '${tfe_run_pipeline_image}'."
+    $TFE_CONTAINER_RUNTIME pull ${tfe_run_pipeline_image}
+  fi
+}
+
 function exit_script {
   if [[ "$1" == 0 ]]; then
     log "INFO" "tfe_user_data script finished successfully!"
@@ -804,6 +815,7 @@ function main {
 
   log "INFO" "Preparing to download TFE application container image..."
   pull_tfe_app_image "${container_runtime}"
+  pull_run_pipeline_image "${container_runtime}"
 
   if [[ "${container_runtime}" == "podman" ]]; then
     TFE_SETTINGS_PATH="$TFE_CONFIG_DIR/tfe-pod.yaml"

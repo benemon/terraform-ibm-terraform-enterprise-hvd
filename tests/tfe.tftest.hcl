@@ -463,3 +463,25 @@ run "timer_output_reaches_the_log_agent" {
     error_message = "The timer's service writes to a file, and the log agent reads it: it does not read the journal."
   }
 }
+
+
+run "stock_run_image_by_default" {
+  command = apply
+  variables { vm_image_id = "mock-image-id" }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "TFE_RUN_PIPELINE_IMAGE: \n") && strcontains(script, "if [[ -n \"\" ]]; then")])
+    error_message = "Without a run image the nodes use the stock one and pull nothing."
+  }
+}
+
+run "run_image_is_pulled_at_start" {
+  command = apply
+  variables {
+    vm_image_id            = "mock-image-id"
+    tfe_run_pipeline_image = "registry.example.com:5050/images/tfe-agent:0123456789ab"
+  }
+  assert {
+    condition     = alltrue([for script in nonsensitive(local.user_data_rendered) : strcontains(script, "TFE_RUN_PIPELINE_IMAGE: registry.example.com:5050/images/tfe-agent:0123456789ab\n") && strcontains(script, "$TFE_CONTAINER_RUNTIME pull registry.example.com:5050/images/tfe-agent:0123456789ab\n") && length(regexall("\n  pull_tfe_app_image [^\n]*\n  pull_run_pipeline_image ", script)) == 1 && !strcontains(script, "login registry.example.com")])
+    error_message = "Each node pulls the run image, without signing in, before Terraform Enterprise starts."
+  }
+}
